@@ -3,7 +3,6 @@ return {
   event = 'VeryLazy',
   opts = {
     spec = {
-      { '<leader>t', group = 'test', icon = { icon = '󱖫 ', color = 'green' } },
       { '<leader>l', group = 'lsp', icon = { icon = '', color = 'cyan' } },
       { '<leader>w', group = 'windows', proxy = '<c-w>' },
       { '<leader>g', group = 'git' },

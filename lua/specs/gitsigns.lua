@@ -34,7 +34,7 @@ return {
       {
         '<leader>hp',
         gitsigns.preview_hunk,
-        desc = 'Stage hunk',
+        desc = 'Preview hunk',
       },
       {
         '<leader>hr',
