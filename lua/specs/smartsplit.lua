@@ -1,5 +1,25 @@
 return {
-  'mrjones2014/smart-splits.nvim',
+  'smart-splits-nvim/smart-splits.nvim',
+  version = '^3.0.0',
+  lazy = false,
+  dependencies = {
+    {
+      'rawnly/smart-splits-backend-rex',
+      main = 'smart-splits-backend-rex',
+      opts = {
+        bin = '/Users/curist/Library/Application Support/com.superlogical.rex/RexServer/Versions/Current/Rex Server.app/Contents/MacOS/rex',
+      },
+    },
+    { 'smart-splits-nvim/backend-tmux', main = 'smart-splits-backend-tmux', opts = {} },
+  },
+  opts = {
+    mux = {
+      -- tmux is the inner multiplexer when it runs inside Rex.
+      backend = { 'smart-splits-backend-tmux', 'smart-splits-backend-rex' },
+      warn_if_unusable = false,
+    },
+    resize = { amount = 3 },
+  },
   keys = function()
     local ss = require('smart-splits')
     local si = function(f)
