@@ -9,7 +9,8 @@ local M = {
     notes = home .. '/notes',
     playground = playground,
     twinkle_root = twinkle_root,
-    twinkle_lsp = 'twk',
+    twinkle_lsp = twinkle_root .. '/target/twk',
+    -- twinkle_lsp = 'twk',
     twinkle_parser = twinkle_root .. '/tree-sitter-twinkle',
   },
   terminal = {

@@ -23,7 +23,7 @@
 
 "try" @keyword.exception
 
-; Control flow keywords
+; Control flow keywords, including terminal case/cond arm bodies
 (break_statement) @keyword.control
 (continue_statement) @keyword.control
 
@@ -76,6 +76,15 @@
 (string_content) @string
 (escape_sequence) @string.escape
 
+; Raw strings — no @string.escape, since `\` is a literal character here.
+(raw_string_literal) @string
+(raw_string_content) @string
+
+; Raw multiline strings — also no @string.escape. Interpolations inside are
+; highlighted by the shared interpolation rule below.
+(multiline_string) @string
+(multiline_content) @string
+
 ; Comments
 (comment) @comment
 
@@ -124,6 +133,11 @@
 (parameter
   name: (identifier) @variable.parameter)
 
+; Tuple patterns introduce names, like parameter bindings.
+(tuple_pattern
+  (identifier_pattern
+    (identifier) @variable.parameter))
+
 ; Fields
 (field_access
   field: (identifier) @property)
@@ -152,6 +166,10 @@
 
 (variant_definition
   name: (identifier) @constructor)
+
+; Explicit enum integer tag value (`= N`); themable distinctly from other numbers.
+(variant_definition
+  tag: (int_literal) @number)
 
 (shorthand_enum_pattern
   variant: (identifier) @constructor)
@@ -195,6 +213,16 @@
   ";"
   "=>"
 ] @punctuation.delimiter
+
+; Make tuple structure stand out from ordinary grouping and argument lists.
+(tuple_literal
+  ["(" ")" ","] @punctuation.special)
+
+(tuple_pattern
+  ["(" ")" ","] @punctuation.special)
+
+(tuple_type
+  ["(" ")" ","] @punctuation.special)
 
 ; String interpolation delimiters - after brackets so } takes priority over punctuation.bracket
 (interpolation
