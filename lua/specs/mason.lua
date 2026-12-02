@@ -9,8 +9,7 @@ return {
     config = function()
       -- ty 1.0 (installed with `uv tool install ty@latest`, deliberately not via mason,
       -- whose registry still pins the 0.0.x beta) is the only Python tool in the editor:
-      -- diagnostics, hover, completion, nav. No formatter on purpose -- ty has none, and
-      -- ruff is uninstalled rather than left half-wired.
+      -- diagnostics, hover, completion, nav. No Python formatter on purpose.
       vim.lsp.config('ty', {
         settings = {
           ty = {
@@ -34,11 +33,6 @@ return {
           'ols', -- odin
         },
       })
-
-      -- No second Python server: with pyright and ruff uninstalled, these are guards so a
-      -- stray `:MasonInstall` cannot have mason-lspconfig's automatic_enable bring either back.
-      vim.lsp.enable('pyright', false)
-      vim.lsp.enable('ruff', false)
     end,
   },
   {
