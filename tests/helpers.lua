@@ -27,4 +27,9 @@ function M.pos()
   return { cursor[1] - 1, cursor[2] }
 end
 
+--- Types keys as if the user did, and waits for them to run.
+function M.feed(keys)
+  vim.api.nvim_feedkeys(vim.keycode(keys), 'x', false)
+end
+
 return M

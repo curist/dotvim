@@ -177,6 +177,59 @@ t.test('top_node_near_row returns nil on an empty buffer', function()
   t.eq(nil, ts._internal.top_node_near_row(0, 'next'))
 end)
 
+t.test('a jump that changes the line puts the origin on the jumplist', function()
+  h.buf({ 'local function f(a)', '  return g(a.b, 1)', 'end' })
+  h.cursor(1, 17)
+  vim.cmd('clearjumps')
+  ts.goto_parent_node() -- (1,9), same line: not a jump vim records
+  ts.goto_parent_node() -- (1,2), same line
+  ts.goto_parent_node() -- (0,0), crosses a line: recorded
+  local jumps, index = unpack(vim.fn.getjumplist())
+  t.eq(1, #jumps)
+  t.eq(1, index)
+  -- getjumplist() reports a 1-based line and a 0-based column
+  t.eq({ 2, 2 }, { jumps[1].lnum, jumps[1].col })
+  h.feed('<c-o>')
+  t.eq({ 1, 2 }, h.pos())
+  h.feed('<c-i>')
+  t.eq({ 0, 0 }, h.pos())
+end)
+
+t.test('same-line jumps leave the jumplist alone', function()
+  h.buf({ 'local function f(a)', '  return g(a.b, 1)', 'end' })
+  h.cursor(1, 17)
+  vim.cmd('clearjumps')
+  ts.goto_parent_node()
+  t.eq({ 1, 9 }, h.pos())
+  t.eq(0, #(unpack(vim.fn.getjumplist())))
+end)
+
+t.test('<c-o> and <c-i> walk back and forth through our jump targets', function()
+  h.buf({ 'local a = 1', 'local b = 2', 'local c = 3' })
+  h.cursor(0, 0)
+  vim.cmd('clearjumps')
+  ts.goto_next_top_node() -- (1,0)
+  ts.goto_next_top_node() -- (2,0)
+  t.eq({ 2, 0 }, h.pos())
+  h.feed('<c-o>')
+  t.eq({ 1, 0 }, h.pos())
+  h.feed('<c-o>')
+  t.eq({ 0, 0 }, h.pos())
+  h.feed('<c-i>')
+  t.eq({ 1, 0 }, h.pos())
+  h.feed('<c-i>')
+  t.eq({ 2, 0 }, h.pos())
+end)
+
+t.test('a jump that would not move the cursor leaves the jumplist alone', function()
+  h.buf({ 'foo(a.b)' })
+  h.cursor(0, 4) -- identifier `a`: goto_child_node has nowhere to go
+  vim.cmd('clearjumps')
+  ts.goto_child_node()
+  ts.goto_top_node_at_cursor() -- already at a top level node start
+  t.eq(0, #(unpack(vim.fn.getjumplist())))
+end)
+
 t.test('print_node_at_cursor yanks the node text into register p', function()
   h.buf({ 'local x = 1' })
   h.cursor(0, 10) -- `1`

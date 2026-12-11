@@ -1,11 +1,24 @@
 -- treesitter related stuff
 local M = {}
 
+--- Moves the cursor to the node's start.
+---
+--- The origin goes on the jumplist first, so <c-o>/<c-i> walk our jumps like
+--- vim's own: nvim_win_set_cursor alone never touches the jumplist. Only
+--- cross-line jumps are recorded, which is vim's own rule (`%` within a single
+--- line adds no entry either), so a same-line jump would only move the ' mark.
 local function goto_node(node)
   if not node then
     return
   end
   local row, col = node:range()
+  local cursor = vim.api.nvim_win_get_cursor(0)
+  if cursor[1] - 1 == row and cursor[2] == col then
+    return
+  end
+  if cursor[1] - 1 ~= row then
+    vim.cmd("normal! m'")
+  end
   vim.api.nvim_win_set_cursor(0, { row + 1, col })
 end
 
