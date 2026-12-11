@@ -38,11 +38,16 @@ function M.range(...)
   end
 
   local start, stop, step = unpack(args)
+  if step == 0 then
+    error('range step must not be zero')
+  end
+
   local value = start
   local i = 0
 
   return function()
-    if value <= stop then
+    local in_range = step > 0 and value <= stop or step < 0 and stop <= value
+    if in_range then
       local result = value
       value = value + step
       i = i + 1
@@ -51,9 +56,11 @@ function M.range(...)
   end
 end
 
-function M.toarray(iter, ...)
+--- Collects an iterator into an array. Takes a generic-for triple, so both
+--- `toarray(ipairs(t))` and `toarray(utils.range(3))` work.
+function M.toarray(iter, state, control)
   local arr = {}
-  for x in iter(...) do
+  for x in iter, state, control do
     table.insert(arr, x)
   end
   return arr
@@ -129,6 +136,9 @@ function M.drop(coll, n)
 end
 
 function M.chunks(coll, n)
+  if n < 1 then
+    error('chunks requires a positive chunk size')
+  end
   local result = {}
   for i = 1, #coll, n do
     table.insert(result, { unpack(coll, i, (i + n - 1)) })
@@ -203,7 +213,7 @@ function M.chars(s)
 end
 
 function M.getlines(filename)
-  return M.toarray(io.lines, filename)
+  return M.toarray(io.lines(filename))
 end
 
 return M
