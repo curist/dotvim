@@ -26,11 +26,35 @@ t.test('goto_top_node_at_cursor jumps to the top level node', function()
   t.eq({ 0, 0 }, h.pos())
 end)
 
-t.test('goto_parent_node stops at the first ancestor with a different range', function()
+t.test('goto_parent_node moves to the enclosing node that starts before the cursor', function()
   h.buf({ 'foo(a.b)' })
-  h.cursor(0, 6) -- `b`, whose parent dot_index_expression shares its end (0,7)
+  h.cursor(0, 6) -- `b`
   ts.goto_parent_node()
-  t.eq({ 0, 4 }, h.pos())
+  t.eq({ 0, 4 }, h.pos()) -- dot_index_expression, `a.b`
+end)
+
+t.test('goto_parent_node skips ancestors that start at the cursor', function()
+  h.buf({ 'foo(a.b)' })
+  h.cursor(0, 4) -- `a`, inside the dot_index_expression starting at 0,4 too
+  ts.goto_parent_node()
+  t.eq({ 0, 3 }, h.pos()) -- arguments, the first node that actually starts earlier
+end)
+
+t.test('repeated goto_parent_node climbs to the top level node and stops', function()
+  h.buf({ 'local function f(a)', '  return g(a.b, 1)', 'end' })
+  h.cursor(1, 17) -- on the closing paren of `g(a.b, 1)`
+  local positions = {}
+  for _ = 1, 5 do
+    ts.goto_parent_node()
+    positions[#positions + 1] = h.pos()
+  end
+  t.eq({
+    { 1, 9 }, -- function_call `g(a.b, 1)`
+    { 1, 2 }, -- return_statement
+    { 0, 0 }, -- function_declaration, the top level node
+    { 0, 0 }, -- nothing above it: stays put
+    { 0, 0 },
+  }, positions)
 end)
 
 t.test('goto_parent_node is a no-op on the root', function()

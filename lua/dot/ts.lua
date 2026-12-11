@@ -182,28 +182,30 @@ function M.goto_prev_node()
   goto_node(get_prev_noncomment_node(vim.treesitter.get_node()))
 end
 
-local function same_range(node1, node2)
-  local start_row1, start_col1, end_row1, end_col1 = node1:range()
-  local start_row2, start_col2, end_row2, end_col2 = node2:range()
-  return start_row1 == start_row2
-    and start_col1 == start_col2
-    and end_row1 == end_row2
-    and end_col1 == end_col2
-end
-
-local function find_first_parent_with_different_range(node)
+--- The first ancestor that starts before {row}, {col}.
+---
+--- Ancestors that start at the cursor (the node itself, and wrappers with the
+--- same range) are skipped: jumping to them would leave the cursor where it is,
+--- so a second `-` would find the same node again and stall.
+local function find_first_parent_before(node, row, col)
   if not node then
     return nil
   end
   local parent = node:parent()
-  while parent and same_range(parent, node) do
+  while parent do
+    local start_row, start_col = parent:range()
+    if start_row < row or (start_row == row and start_col < col) then
+      return parent
+    end
     parent = parent:parent()
   end
-  return parent
+  return nil
 end
 
 function M.goto_parent_node()
-  goto_node(find_first_parent_with_different_range(vim.treesitter.get_node()))
+  local cursor = vim.api.nvim_win_get_cursor(0)
+  local row, col = cursor[1] - 1, cursor[2]
+  goto_node(find_first_parent_before(vim.treesitter.get_node(), row, col))
 end
 
 function M.goto_child_node()
