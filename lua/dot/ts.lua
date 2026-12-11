@@ -2,7 +2,10 @@
 local M = {}
 
 local function goto_node(node)
-  local row, col = node:start()
+  if not node then
+    return
+  end
+  local row, col = node:range()
   vim.api.nvim_win_set_cursor(0, { row + 1, col })
 end
 
@@ -24,67 +27,201 @@ function M.get_top_node_at_cursor()
   end
 end
 
-local function get_root_for_position(row, col, bufnr)
-  bufnr = bufnr or 0
-
-  local parser = vim.treesitter.get_parser(bufnr)
+local function get_root(bufnr)
+  local parser = vim.treesitter.get_parser(bufnr or 0)
   if not parser then
-    return nil, nil, nil
+    return nil
   end
-
-  local range = { row, col, row, col }
-  parser:parse(range)
-
-  local langtree = parser:language_for_range(range)
-  if not langtree then
-    return nil, nil, nil
-  end
-
-  local tree = langtree:tree_for_range(range)
-  local root = tree and tree:root() or nil
-
-  return root, tree, langtree
+  local tree = parser:parse()[1]
+  return tree and tree:root() or nil
 end
 
-local function bsearch_prev_node(current_line)
-  local root = get_root_for_position(0, 0)
-  local min, max = 1, root:named_child_count()
-  while min < max do
+local function is_comment(node)
+  return node ~= nil and node:type():find('comment', 1, true) ~= nil
+end
+
+--- Index of the last named child of `root` starting at or before `row`.
+local function last_child_at_or_before(root, row)
+  local min, max, found = 0, root:named_child_count() - 1, nil
+  while min <= max do
     local mid = math.floor((min + max) / 2)
-    local node = root:named_child(mid)
-    local start_line = node:range()
-    if current_line < start_line then
-      max = mid
+    local start_row = root:named_child(mid):range()
+    if start_row <= row then
+      found = mid
+      min = mid + 1
+    else
+      max = mid - 1
+    end
+  end
+  return found
+end
+
+--- Index of the first named child of `root` starting at or after `row`.
+local function first_child_at_or_after(root, row)
+  local min, max, found = 0, root:named_child_count() - 1, nil
+  while min <= max do
+    local mid = math.floor((min + max) / 2)
+    local start_row = root:named_child(mid):range()
+    if start_row >= row then
+      found = mid
+      max = mid - 1
     else
       min = mid + 1
     end
   end
-  return root:named_child(min - 1)
+  return found
 end
 
-local function bsearch_next_node(current_line)
-  local root = get_root_for_position(0, 0)
-  local min, max = 1, root:named_child_count()
-  while min < max do
-    local mid = math.floor((min + max) / 2)
-    local node = root:named_child(mid)
-    local start_line = node:range()
-    if current_line > start_line then
-      min = mid + 1
-    else
-      max = mid
+--- First non-comment node in the [from, to] index range walking by `step`.
+local function first_noncomment(root, from, to, step)
+  local i = from
+  while i >= math.min(from, to) and i <= math.max(from, to) do
+    local node = root:named_child(i)
+    if not is_comment(node) then
+      return node
+    end
+    i = i + step
+  end
+  return nil
+end
+
+--- Nearest non-comment top level node around the 0-based `row`, for when the
+--- cursor sits where no node does (blank line, past the tree). Cycles around
+--- the ends of the file, like the sibling helpers do.
+local function top_node_near_row(row, direction)
+  local root = get_root()
+  if not root or root:named_child_count() == 0 then
+    return nil
+  end
+  local last = root:named_child_count() - 1
+  if direction == 'next' then
+    local index = first_child_at_or_after(root, row)
+    if index then
+      return first_noncomment(root, index, last, 1)
+    end
+    return first_noncomment(root, 0, last, 1)
+  end
+  local index = last_child_at_or_before(root, row)
+  if index then
+    return first_noncomment(root, index, 0, -1)
+  end
+  return first_noncomment(root, last, 0, -1)
+end
+
+local function get_sibling_noncomment_node(node, direction)
+  if not node then
+    return nil
+  end
+  local parent = node:parent()
+  if not parent then
+    return nil
+  end
+  local delta = direction == 'prev' and -1 or 1
+
+  -- non-comment siblings, in order; `position` is where `node` sits among them
+  -- (comments count as sitting just after their preceding sibling)
+  local siblings = {}
+  local position
+  for i = 0, parent:named_child_count() - 1 do
+    local child = parent:named_child(i)
+    local comment = is_comment(child)
+    if not comment then
+      siblings[#siblings + 1] = child
+    end
+    if child == node then
+      position = #siblings
+      if comment and delta == -1 then
+        position = position + 1
+      end
     end
   end
-  return root:named_child(min - 1)
+  local count = #siblings
+  if not position or count == 0 then
+    return nil
+  end
+  return siblings[(position - 1 + delta) % count + 1]
+end
+
+local function get_next_noncomment_node(node)
+  return get_sibling_noncomment_node(node, 'next')
+end
+
+local function get_prev_noncomment_node(node)
+  return get_sibling_noncomment_node(node, 'prev')
+end
+
+function M.goto_top_node_at_cursor()
+  goto_node(M.get_top_node_at_cursor())
+end
+
+function M.goto_next_top_node()
+  local node = M.get_top_node_at_cursor()
+  if node then
+    goto_node(get_next_noncomment_node(node))
+  else
+    local row = vim.api.nvim_win_get_cursor(0)[1] - 1
+    goto_node(top_node_near_row(row, 'next'))
+  end
+end
+
+function M.goto_prev_top_node()
+  local node = M.get_top_node_at_cursor()
+  if node then
+    goto_node(get_prev_noncomment_node(node))
+  else
+    local row = vim.api.nvim_win_get_cursor(0)[1] - 1
+    goto_node(top_node_near_row(row, 'prev'))
+  end
+end
+
+function M.goto_next_node()
+  goto_node(get_next_noncomment_node(vim.treesitter.get_node()))
+end
+
+function M.goto_prev_node()
+  goto_node(get_prev_noncomment_node(vim.treesitter.get_node()))
+end
+
+local function same_range(node1, node2)
+  local start_row1, start_col1, end_row1, end_col1 = node1:range()
+  local start_row2, start_col2, end_row2, end_col2 = node2:range()
+  return start_row1 == start_row2
+    and start_col1 == start_col2
+    and end_row1 == end_row2
+    and end_col1 == end_col2
+end
+
+local function find_first_parent_with_different_range(node)
+  if not node then
+    return nil
+  end
+  local parent = node:parent()
+  while parent and same_range(parent, node) do
+    parent = parent:parent()
+  end
+  return parent
+end
+
+function M.goto_parent_node()
+  goto_node(find_first_parent_with_different_range(vim.treesitter.get_node()))
+end
+
+function M.goto_child_node()
+  local node = vim.treesitter.get_node()
+  if not node or node:named_child_count() == 0 then
+    return
+  end
+  goto_node(node:named_child(0))
 end
 
 function M.print_node_at_cursor()
   local node = vim.treesitter.get_node()
+  if not node then
+    print('no treesitter node at cursor')
+    return
+  end
 
-  vim.treesitter.update_selection(0, node)
-  vim.schedule(function()
-    vim.cmd('silent normal! "py')
-  end)
+  vim.fn.setreg('p', vim.treesitter.get_node_text(node, 0))
 
   print('name:')
   for _, item in ipairs(node:field('name')) do
@@ -107,113 +244,10 @@ function M.print_node_at_cursor()
   print(message)
 end
 
-local function get_sibling_noncomment_node(node, direction)
-  local delta = direction == 'prev' and -1 or 1
-  local function is_comment(node)
-    return vim.fn.stridx(tostring(node), 'comment') >= 0
-  end
-  if not node then
-    return nil
-  end
-  local parent = node:parent()
-  if not parent then
-    return nil
-  end
-  local good_node_indexes = {}
-  local count = parent:named_child_count()
-  local found_pos = -1
-  for i = 0, count - 1 do
-    local current_node = parent:named_child(i)
-    if not is_comment(current_node) then
-      table.insert(good_node_indexes, i)
-    end
-    if current_node == node then
-      found_pos = #good_node_indexes
-    end
-  end
-  if found_pos < 0 then
-    return nil
-  end
-  local target_index = good_node_indexes[(found_pos + delta + count - 1) % count + 1]
-  if not target_index then
-    return nil
-  end
-  return parent:named_child(target_index)
-end
-
-local function get_next_noncomment_node(node)
-  return get_sibling_noncomment_node(node, 'next')
-end
-
-local function get_prev_noncomment_node(node)
-  return get_sibling_noncomment_node(node, 'prev')
-end
-
-function M.goto_top_node_at_cursor()
-  local node = M.get_top_node_at_cursor()
-  goto_node(node)
-end
-
-function M.goto_next_top_node()
-  local node = M.get_top_node_at_cursor()
-  if node == nil then
-    node = bsearch_next_node(vim.fn.line('.'))
-  end
-  local target = get_next_noncomment_node(node)
-  goto_node(target)
-end
-
-function M.goto_prev_top_node()
-  local node = M.get_top_node_at_cursor()
-  if node == nil then
-    node = bsearch_prev_node(vim.fn.line('.'))
-  end
-  local target = get_prev_noncomment_node(node)
-  goto_node(target)
-end
-
-function M.goto_next_node()
-  local node = vim.treesitter.get_node()
-  local target = get_next_noncomment_node(node)
-  goto_node(target)
-end
-
-function M.goto_prev_node()
-  local node = vim.treesitter.get_node()
-  local target = get_prev_noncomment_node(node)
-  goto_node(target)
-end
-
-local function find_first_parent_with_different_range(node)
-  local function has_same_range(node1, node2)
-    local range1 = vim.treesitter.node_to_lsp_range(node1)
-    local range2 = vim.treesitter.node_to_lsp_range(node2)
-    return (
-      (range1.start.line == range2.start.line and range1.start.character == range2.start.character)
-      or (range1['end'].line == range2['end'].line and range1['end'].character == range2['end'].character)
-    )
-  end
-  if not node then
-    return nil
-  end
-  local parent = node:parent()
-  while parent do
-    if not has_same_range(parent, node) then
-      break
-    end
-    parent = parent:parent()
-  end
-  return parent
-end
-
-function M.goto_parent_node()
-  local node = vim.treesitter.get_node()
-  goto_node(find_first_parent_with_different_range(node))
-end
-
-function M.goto_child_node()
-  local node = vim.treesitter.get_node()
-  goto_node(node:named_child(0))
-end
+-- exposed for the specs, not part of the editor API
+M._internal = {
+  top_node_near_row = top_node_near_row,
+  get_sibling_noncomment_node = get_sibling_noncomment_node,
+}
 
 return M

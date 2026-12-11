@@ -1,0 +1,169 @@
+local t = require('harness')
+local h = require('helpers')
+local ts = require('dot.ts')
+
+-- Pins the treesitter navigation helpers in lua/dot/ts.lua. Fixtures use the
+-- bundled `lua` parser: nvim ships it, so specs run under `--clean`.
+
+t.test('get_top_node_at_cursor returns the outermost node below the root', function()
+  h.buf({ 'foo(a.b)' })
+  h.cursor(0, 6) -- on `b`
+  local node = ts.get_top_node_at_cursor()
+  t.eq('function_call', node and node:type())
+  t.eq({ 0, 0, 0, 8 }, { node:range() })
+end)
+
+t.test('get_top_node_at_cursor returns nil without a node', function()
+  h.buf({})
+  h.cursor(0, 0)
+  t.eq(nil, ts.get_top_node_at_cursor())
+end)
+
+t.test('goto_top_node_at_cursor jumps to the top level node', function()
+  h.buf({ 'foo(a.b)' })
+  h.cursor(0, 6)
+  ts.goto_top_node_at_cursor()
+  t.eq({ 0, 0 }, h.pos())
+end)
+
+t.test('goto_parent_node stops at the first ancestor with a different range', function()
+  h.buf({ 'foo(a.b)' })
+  h.cursor(0, 6) -- `b`, whose parent dot_index_expression shares its end (0,7)
+  ts.goto_parent_node()
+  t.eq({ 0, 4 }, h.pos())
+end)
+
+t.test('goto_parent_node is a no-op on the root', function()
+  h.buf({ 'local x = 1' })
+  h.cursor(0, 0)
+  ts.goto_parent_node()
+  t.eq({ 0, 0 }, h.pos())
+end)
+
+t.test('goto_parent_node is a no-op without a treesitter node', function()
+  h.buf({})
+  h.cursor(0, 0)
+  ts.goto_parent_node()
+  t.eq({ 0, 0 }, h.pos())
+end)
+
+t.test('goto_child_node jumps to the first named child', function()
+  h.buf({ 'local x = 1' })
+  h.cursor(0, 0) -- variable_declaration
+  ts.goto_child_node()
+  t.eq({ 0, 6 }, h.pos()) -- assignment_statement, `local` is anonymous
+end)
+
+t.test('goto_child_node is a no-op on a leaf', function()
+  h.buf({ 'foo(a.b)' })
+  h.cursor(0, 4) -- identifier `a`, no named children
+  ts.goto_child_node()
+  t.eq({ 0, 4 }, h.pos())
+end)
+
+t.test('goto_child_node is a no-op without a treesitter node', function()
+  h.buf({})
+  h.cursor(0, 0)
+  ts.goto_child_node()
+  t.eq({ 0, 0 }, h.pos())
+end)
+
+t.test('goto_next_node moves to the next non-comment sibling', function()
+  h.buf({ 'local a = 1', '-- c1', 'local b = 2' })
+  h.cursor(0, 0)
+  ts.goto_next_node()
+  t.eq({ 2, 0 }, h.pos())
+end)
+
+t.test('goto_next_node wraps around the sibling list', function()
+  h.buf({ 'local a = 1', 'local b = 2' })
+  h.cursor(1, 0)
+  ts.goto_next_node()
+  t.eq({ 0, 0 }, h.pos())
+end)
+
+t.test('goto_next_node from a trailing comment wraps to a real sibling', function()
+  h.buf({ 'local a = 1', '-- c1' })
+  h.cursor(1, 0)
+  ts.goto_next_node()
+  t.eq({ 0, 0 }, h.pos())
+end)
+
+t.test('goto_prev_node moves to the previous non-comment sibling', function()
+  h.buf({ 'local a = 1', '-- c1', 'local b = 2' })
+  h.cursor(2, 0)
+  ts.goto_prev_node()
+  t.eq({ 0, 0 }, h.pos())
+end)
+
+t.test('goto_prev_node from a leading comment wraps to a real sibling', function()
+  h.buf({ '-- c1', 'local a = 1' })
+  h.cursor(0, 0)
+  ts.goto_prev_node()
+  t.eq({ 1, 0 }, h.pos())
+end)
+
+t.test('goto_next_top_node walks past comments', function()
+  h.buf({ '-- c1', '-- c2', 'local a = 1' })
+  h.cursor(1, 0) -- on `-- c2`
+  ts.goto_next_top_node()
+  t.eq({ 2, 0 }, h.pos())
+end)
+
+t.test('goto_next_top_node is a no-op on an empty buffer', function()
+  h.buf({})
+  h.cursor(0, 0)
+  ts.goto_next_top_node()
+  t.eq({ 0, 0 }, h.pos())
+end)
+
+t.test('goto_prev_top_node is a no-op on an empty buffer', function()
+  h.buf({})
+  h.cursor(0, 0)
+  ts.goto_prev_top_node()
+  t.eq({ 0, 0 }, h.pos())
+end)
+
+t.test('top_node_near_row finds the next node at or after a row', function()
+  h.buf({ '-- c1', '-- c2', 'local a = 1', 'local b = 2' })
+  local node = ts._internal.top_node_near_row(0, 'next')
+  t.eq({ 2, 0, 2, 11 }, { node:range() })
+end)
+
+t.test('top_node_near_row finds the previous node at or before a row', function()
+  h.buf({ '-- c1', '-- c2', 'local a = 1', 'local b = 2' })
+  local node = ts._internal.top_node_near_row(3, 'prev')
+  t.eq({ 3, 0, 3, 11 }, { node:range() })
+end)
+
+t.test('top_node_near_row wraps forward past the last node', function()
+  h.buf({ 'local a = 1', 'local b = 2' })
+  local node = ts._internal.top_node_near_row(99, 'next')
+  t.eq({ 0, 0, 0, 11 }, { node:range() })
+end)
+
+t.test('top_node_near_row wraps backward before the first node', function()
+  h.buf({ 'local a = 1', 'local b = 2' })
+  local node = ts._internal.top_node_near_row(-1, 'prev')
+  t.eq({ 1, 0, 1, 11 }, { node:range() })
+end)
+
+t.test('top_node_near_row returns nil on an empty buffer', function()
+  h.buf({})
+  t.eq(nil, ts._internal.top_node_near_row(0, 'next'))
+end)
+
+t.test('print_node_at_cursor yanks the node text into register p', function()
+  h.buf({ 'local x = 1' })
+  h.cursor(0, 10) -- `1`
+  ts.print_node_at_cursor()
+  t.eq('1', vim.fn.getreg('p'))
+end)
+
+t.test('print_node_at_cursor is a no-op without a treesitter node', function()
+  h.buf({ 'plain text' }, 'nosuchfiletype')
+  h.cursor(0, 0)
+  vim.fn.setreg('p', 'unchanged')
+  ts.print_node_at_cursor()
+  t.eq('unchanged', vim.fn.getreg('p'))
+end)
