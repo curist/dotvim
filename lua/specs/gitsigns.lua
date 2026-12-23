@@ -43,8 +43,8 @@ return {
       },
       {
         '<leader>hd',
-        gitsigns.toggle_deleted,
-        desc = 'Toggle delete hunk',
+        w(gitsigns.preview_hunk_inline),
+        desc = 'Preview hunk inline',
       },
       {
         ']h',
