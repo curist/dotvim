@@ -1,5 +1,4 @@
-local uv = vim.uv or vim.loop
-local home = uv.os_homedir()
+local home = vim.uv.os_homedir()
 local playground = home .. '/playground'
 local twinkle_root = playground .. '/rust/twinkle'
 

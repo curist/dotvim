@@ -26,7 +26,7 @@ vim.api.nvim_create_autocmd('LspAttach', {
     vim.api.nvim_set_option_value('omnifunc', 'v:lua.vim.lsp.omnifunc', { buf = event.buf })
 
     local function nn(lhs, rhs, desc)
-      vim.keymap.set('n', lhs, rhs, { buffer = event.buf, silent = true, desc = desc or '' })
+      vim.keymap.set('n', lhs, rhs, { buf = event.buf, silent = true, desc = desc or '' })
     end
 
     nn('<leader>la', vim.lsp.buf.code_action, 'Code action')

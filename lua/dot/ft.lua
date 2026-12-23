@@ -1,7 +1,7 @@
 local M = {}
 
 function M.buf_nn(lhs, rhs, desc)
-  vim.keymap.set('n', lhs, rhs, { buffer = true, silent = true, desc = desc })
+  vim.keymap.set('n', lhs, rhs, { buf = 0, silent = true, desc = desc })
 end
 
 function M.set_2space_indent()

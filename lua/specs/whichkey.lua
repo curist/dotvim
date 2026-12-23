@@ -7,7 +7,6 @@ return {
       { '<leader>w', group = 'windows', proxy = '<c-w>' },
       { '<leader>g', group = 'git' },
       { '<leader>h', group = 'git hunks' },
-      { '<leader>u', group = 'undo' },
     },
   },
   keys = {

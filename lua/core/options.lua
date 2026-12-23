@@ -16,15 +16,12 @@ opt.cmdheight = 0
 opt.laststatus = 3
 opt.shada = "'900"
 opt.undofile = true
-opt.undolevels = 1000
-opt.undoreload = 10000
 
 opt.mouse = 'vn'
 opt.wrap = false
 opt.foldmethod = 'indent'
 opt.foldlevelstart = 9
 opt.foldnestmax = 9
-opt.hidden = true
 
 opt.title = true
 opt.clipboard:prepend({ 'unnamed', 'unnamedplus' })
@@ -45,9 +42,7 @@ opt.showbreak = '↪ '
 
 opt.ignorecase = true
 opt.smartcase = true
-opt.inccommand = 'nosplit'
 
-opt.backup = false
 opt.swapfile = false
 
 opt.shortmess:append({ I = true, c = true })

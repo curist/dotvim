@@ -89,17 +89,8 @@ end
 local function safe_list_move(list_type, direction)
   local cmd = (list_type .. direction)
   local ok, _ = pcall(vim.cmd, cmd)
-  local function wrap()
-    if direction == 'next' then
-      return 'first'
-    else
-      return 'last'
-    end
-  end
   if not ok then
     print('no more list items')
-    -- local wrap_cmd = (list_type .. wrap())
-    -- return pcall(vim.cmd, wrap_cmd)
   end
 end
 

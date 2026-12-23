@@ -45,15 +45,17 @@ return {
       require('nvim-treesitter-textobjects').setup({
         select = {
           lookahead = false,
-          keymaps = {
-            ['af'] = '@function.outer',
-            ['if'] = '@function.inner',
-          },
           selection_modes = {
             ['@function.outer'] = 'V',
           },
         },
       })
+
+      for lhs, query in pairs({ af = '@function.outer', ['if'] = '@function.inner' }) do
+        vim.keymap.set({ 'x', 'o' }, lhs, function()
+          require('nvim-treesitter-textobjects.select').select_textobject(query, 'textobjects')
+        end, { desc = 'Select ' .. query })
+      end
     end,
   },
   {
@@ -112,10 +114,8 @@ return {
         pattern = vim.tbl_keys(filetypes),
         callback = function(args)
           local ft = vim.bo[args.buf].filetype
-          if ft ~= 'markdown' then
-            pcall(vim.treesitter.start, args.buf)
-          end
-          if ft ~= 'fennel' and ft ~= 'markdown' then
+          pcall(vim.treesitter.start, args.buf)
+          if ft ~= 'fennel' then
             vim.bo[args.buf].indentexpr = "v:lua.require'nvim-treesitter'.indentexpr()"
           end
         end,

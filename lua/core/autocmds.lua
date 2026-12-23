@@ -46,12 +46,12 @@ local function install_enter_highlight_maps(bufnr)
         vim.fn.setreg('/', '\\<' .. cword .. '\\>')
       end
       return '<cmd>silent set hlsearch<cr>'
-    end, { buffer = bufnr, silent = true, expr = true })
+    end, { buf = bufnr, silent = true, expr = true })
   end
 
   if vim.fn.mapcheck('<cr>', 'x') == '' then
     vim.keymap.set('x', '<CR>', [["cy<cmd>let @/=substitute(@c, '\n', '\\n', 'g')<cr><cmd>set hls<cr>]], {
-      buffer = bufnr,
+      buf = bufnr,
       silent = true,
     })
   end
@@ -73,13 +73,7 @@ autocmd('VimResized', {
 
 autocmd('BufRead', {
   group = 'BehaviourAdjustment',
-  pattern = 'quickfix',
-  command = 'setlocal nobuflisted number nornu',
-})
-
-autocmd('BufRead', {
-  group = 'BehaviourAdjustment',
-  pattern = 'location',
+  pattern = { 'quickfix', 'location' },
   command = 'setlocal nobuflisted number nornu',
 })
 
@@ -93,7 +87,7 @@ autocmd('TextYankPost', {
   group = augroup('highlight_yank', { clear = true }),
   pattern = '*',
   callback = function()
-    vim.highlight.on_yank()
+    vim.hl.hl_op()
   end,
 })
 

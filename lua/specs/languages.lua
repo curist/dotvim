@@ -4,7 +4,6 @@ vim.lsp.config('lx', {
   cmd = { 'lx', 'lsp' },
   filetypes = { 'lx' },
   root_markers = { '.lxroot', '.git' },
-  single_file_support = true,
 })
 vim.lsp.enable('lx')
 
@@ -12,7 +11,6 @@ vim.lsp.config('twinkle', {
   cmd = { dot.config.paths.twinkle_lsp, 'lsp' },
   filetypes = { 'twinkle' },
   root_markers = { 'twinkle.toml', '.git' },
-  single_file_support = true,
 })
 vim.lsp.enable('twinkle')
 
