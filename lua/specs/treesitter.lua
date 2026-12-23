@@ -100,6 +100,9 @@ return {
       local ts = require('nvim-treesitter')
 
       ts.setup({})
+      -- the vim textobjects query needs this parser, not the older one bundled with
+      -- nvim; lua files hit it too, through vim.cmd() injections
+      ts.install({ 'vim' })
 
       local filetypes = {}
       for _, parser in ipairs(parsers_to_install) do
