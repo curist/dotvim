@@ -18,6 +18,7 @@ require('vim._core.ui2').enable({
 
 vim.keymap.set('n', '<leader>nl', 'g<', { desc = 'Last message' })
 vim.keymap.set('n', '<leader>nh', '<cmd>messages<cr>', { desc = 'Message history' })
+vim.keymap.set('n', '<leader>na', '<cmd>messages<cr>', { desc = 'All messages' })
 
 vim.api.nvim_create_autocmd('LspProgress', {
   group = vim.api.nvim_create_augroup('lsp_progress', { clear = true }),
