@@ -45,7 +45,7 @@ opt.smartcase = true
 
 opt.swapfile = false
 
-opt.shortmess:append({ I = true, c = true })
+opt.shortmess:append({ I = true, c = true, u = true })
 opt.synmaxcol = 150
 
 opt.updatetime = 350

@@ -39,7 +39,7 @@ vim.api.nvim_create_autocmd('LspAttach', {
     nn('gi', vim.lsp.buf.implementation, 'Implementations')
     nn('gr', vim.lsp.buf.references, 'References')
     nn('K', function()
-      vim.lsp.buf.hover({ border = 'rounded' })
+      vim.lsp.buf.hover({ border = 'rounded', silent = true })
     end, 'Hoverdoc')
 
     local client = vim.lsp.get_client_by_id(event.data.client_id)

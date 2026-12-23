@@ -1,4 +1,5 @@
 require('core.options')
+require('core.ui')
 require('core.filetypes')
 require('core.autocmds')
 require('core.keymaps')

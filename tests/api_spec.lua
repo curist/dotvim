@@ -34,7 +34,8 @@ local function exists(path)
     end
     current = current[parts[i]]
     if current == nil then
-      return false
+      -- not a field of `vim`, but maybe a module we require by that name
+      return (pcall(require, path))
     end
   end
   return true
