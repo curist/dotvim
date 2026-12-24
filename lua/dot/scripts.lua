@@ -143,14 +143,17 @@ function M.recent_projects()
   local opts = {
     prompt = vim.fn.fnamemodify(dot.config.paths.playground, ':~') .. '/ ',
     fzf_opts = { ['--no-multi'] = '' },
-    complete = function(selected)
-      if not selected or selected[1] == 'esc' then
-        return
-      end
-      local path = base .. '/' .. selected[1]
-      vim.api.nvim_set_current_dir(path)
-      vim.fn.execute('Oil .')
-    end,
+    -- not `complete`: fzf-lua follows that callback by writing the original line
+    -- back into the current buffer, which would be the Oil listing by then
+    actions = {
+      enter = function(selected)
+        if not selected or not selected[1] then
+          return
+        end
+        vim.api.nvim_set_current_dir(base .. selected[1])
+        vim.cmd.Oil('.')
+      end,
+    },
   }
 
   local function matched_project_path(filepath)
