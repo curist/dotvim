@@ -100,6 +100,8 @@ autocmd('DirChanged', {
   end,
 })
 
+require('dot.rex').setup()
+
 autocmd('VimEnter', {
   group = augroup('python_venv', { clear = true }),
   pattern = '*',
